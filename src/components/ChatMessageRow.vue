@@ -8,6 +8,8 @@ import {
   triggerLongPressHapticFeedback
 } from '@/composables/useHapticFeedback'
 import { useLongPress } from '@/composables/useLongPress'
+import { useMediaSrc } from '@/composables/useMediaSrc'
+import { useElementVisibility } from '@vueuse/core'
 import { REACTION_EMOJI } from '@/utils/chatReactions'
 import ChatRollCard from '@/components/ChatRollCard.vue'
 import TokenArt from '@/components/TokenArt.vue'
@@ -60,6 +62,17 @@ watchPostEffect(() => {
   fillUuidLinkLabels(flavorRef.value)
   fillUuidLinkLabels(contentRef.value)
 })
+
+// Attached voice memo and image. The Android app can't load these straight from
+// a plain-http server (the WebView blocks them as mixed content), so they go
+// through useMediaSrc, which fetches them natively there — gated on the row
+// being on screen, since every row in the log mounts when chat opens and the
+// browser's own lazy loading doesn't apply to a fetch. Everywhere else the URL
+// passes straight through and the elements lazy-load as before.
+const rowRef = ref<HTMLElement>()
+const rowVisible = useElementVisibility(rowRef)
+const audioSrc = useMediaSrc(() => props.view.audioUrl, { ready: () => rowVisible.value })
+const imageSrc = useMediaSrc(() => props.view.imageUrl, { ready: () => rowVisible.value })
 
 const emit = defineEmits<{
   // Tapping a name preselects that user as the whisper recipient.
@@ -272,6 +285,7 @@ function handleContentClick(event: MouseEvent) {
        may not be the character the card names. See the card-button rules in
        main.css. -->
   <li
+    ref="rowRef"
     data-part="chat-message"
     class="group flex items-start gap-2"
     :class="[isOwn ? 'flex-row-reverse' : 'flex-row', groupStart ? 'mt-4' : 'mt-0.5']"
@@ -442,7 +456,7 @@ function handleContentClick(event: MouseEvent) {
              (not via the content v-html) because the chat-HTML sanitizer strips
              <audio>; the URL is resolved from flags.tablemate in useChatMessages. -->
           <div v-if="view.audioUrl" data-part="chat-voice-memo" class="mt-2">
-            <audio controls preload="metadata" :src="view.audioUrl" class="w-full" />
+            <audio controls preload="metadata" :src="audioSrc" class="w-full" />
             <!-- AI transcript, when one was produced GM-side. Plain text (never HTML)
                so a transcript can't inject markup.
 
@@ -472,7 +486,8 @@ function handleContentClick(event: MouseEvent) {
           <div v-if="view.imageUrl" data-part="chat-image" class="mt-2">
             <a :href="view.imageUrl" target="_blank" rel="noreferrer" class="inline-block">
               <img
-                :src="view.imageUrl"
+                v-if="imageSrc"
+                :src="imageSrc"
                 :alt="view.speakerName"
                 :width="view.imageWidth"
                 :height="view.imageHeight"

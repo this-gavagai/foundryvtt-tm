@@ -5,13 +5,14 @@ const config: CapacitorConfig = {
   appName: 'Tabula Mensa',
   webDir: 'dist',
   android: {
-    // The Android WebView serves the app from https://localhost, and its default
-    // mixed-content policy refuses every http:// subresource — while self-hosted
-    // Foundry servers are commonly plain http on a LAN IP. Anything the WebView
-    // loads straight from the server (a GM's shared image, voice memos, an
-    // icon's first view before the image cache lands it) would otherwise stay
-    // blank. Native requests are covered separately by usesCleartextTraffic in
-    // the manifest.
+    // The Android WebView serves the app from https://localhost, while
+    // self-hosted Foundry servers are commonly plain http on a LAN IP. This
+    // admits the "blockable" mixed content — fetch, and the socket's upgrade
+    // from native polling to a ws:// WebSocket. It does NOT admit images or
+    // audio: Chromium blocks those regardless of this mode, which is why media
+    // the image cache doesn't cover goes through api/nativeMedia instead.
+    // Native requests are covered separately by usesCleartextTraffic in the
+    // manifest.
     allowMixedContent: true
   }
 }

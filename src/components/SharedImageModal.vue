@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useSharedImage } from '@/composables/useSharedImage'
+import { useMediaSrc } from '@/composables/useMediaSrc'
 import { getMediaPath } from '@/utils/utilities'
 import ModalBox from './ModalBox.vue'
 
@@ -13,7 +14,12 @@ const modalRef = ref<InstanceType<typeof ModalBox>>()
 
 // Not routed through the image cache: shared art is full-size and usually seen
 // once, so it would evict the icon-sized entries the sheet reuses constantly.
-const src = computed(() => (sharedImage.value ? getMediaPath(sharedImage.value.image) : ''))
+// useMediaSrc instead covers the one runtime that can't load it directly: the
+// Android app against a plain-http server, where the WebView blocks the <img>
+// as mixed content and the popup would open blank.
+const src = useMediaSrc(() =>
+  sharedImage.value ? getMediaPath(sharedImage.value.image) : undefined
+)
 // Foundry sends '' for an untitled share; undefined leaves the header blank
 // rather than rendering an empty title row.
 const title = computed(() => sharedImage.value?.title?.trim() || undefined)
